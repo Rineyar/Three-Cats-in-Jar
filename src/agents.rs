@@ -30,12 +30,15 @@ fn create_model() -> Model<OpenAiWire>
     .client().completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
+static BOOK: &str = include_str!("../mds/book.md");
+
 fn create_player1(model: Model<OpenAiWire>) -> AgentWithMemory
 {
     AgentWithMemory::new(AgentBuilder::new(model)
     .name("Player 1")
     .description("First player in this dungeon")
     .preamble(include_str!("../mds/player1_sp.md"))
+    .context(BOOK)
     .default_max_turns(1)
     //.temperature()
     .build())
@@ -47,6 +50,7 @@ fn create_player2(model: Model<OpenAiWire>) -> AgentWithMemory
     .name("Player 2")
     .description("Second player in this dungeon")
     .preamble(include_str!("../mds/player2_sp.md"))
+    .context(BOOK)
     .default_max_turns(1)
     //.temperature()
     .build())
@@ -58,6 +62,7 @@ fn create_player3(model: Model<OpenAiWire>) -> AgentWithMemory
     .name("Player 3")
     .description("Third player in this dungeon")
     .preamble(include_str!("../mds/player3_sp.md"))
+    .context(BOOK)
     .default_max_turns(1)
     //.temperature()
     .build())
@@ -69,6 +74,7 @@ fn create_scriber(model: Model<OpenAiWire>) -> AgentWithMemory
     .name("Scriber")
     .description("Unseen eye in this dungeon")
     .preamble(include_str!("../mds/scriber_sp.md"))
+    .context(BOOK)
     .default_max_turns(1)
     .build())
 }
@@ -81,6 +87,7 @@ fn create_master(model: Model<OpenAiWire>) -> AgentWithMemory
     .name("Game Master")
     .description("Ruler of this dungeon")
     .preamble(include_str!("../mds/master_sp.md"))
+    .context(BOOK)
     .default_max_turns(256)
     .tool(CallPlayer)
     .build())
