@@ -3,15 +3,15 @@ use agents::{AgentWithMemory, collect_agents};
 mod tools;
 mod wraps;
 
-use std::{collections::VecDeque, fs::File, io::{BufWriter, Write}, sync::{LazyLock, Mutex, OnceLock, TryLockError, mpsc::{TryRecvError, channel}}, time::{Instant, SystemTime, UNIX_EPOCH}};
+use std::{fs::File, io::{BufWriter, Write}, sync::{LazyLock, OnceLock}, time::{Instant, SystemTime, UNIX_EPOCH}};
 
-use tokio;
+use tokio::{self, sync::mpsc::unbounded_channel};
 
 use rig::run::PromptResponse;
 
 pub(crate) static PLAYERS: OnceLock<tokio::sync::Mutex<[AgentWithMemory; 3]>> = OnceLock::new();
 
-pub(crate) static SCROLL: LazyLock<Mutex<VecDeque<String>>> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(256)));
+pub(crate) static SENDER: OnceLock<tokio::sync::mpsc::UnboundedSender<Option<String>>> = OnceLock::new();
 
 pub(crate) static TIME_SYS: LazyLock<u64> = LazyLock::new(|| SystemTime::now().duration_since(UNIX_EPOCH).expect("Времени нет").as_secs());
 
@@ -37,18 +37,29 @@ async fn main()
 
     println!("Игроки загружены - {:?}", time_start.elapsed());
 
-    let (tx, rx) = channel::<()>();
+    let (tx, mut rx) = unbounded_channel::<Option<String>>();
+
+    SENDER.set(tx.clone()).expect("Ошибка определения канала связи");
 
     let scriber_handle: tokio::task::JoinHandle<()>= tokio::spawn(async move
     {
         let mut file: BufWriter<File> = BufWriter::new(File::create_new(format!("./out/run_{}.md", *TIME_SYS)).expect("Ошибка создания файла"));
         let mut file_raw: BufWriter<File> = BufWriter::new(File::create_new(format!("./out/run-raw_{}.md", *TIME_SYS)).expect("Ошибка создания файла"));
 
-        loop
+        while let Some(note) = rx.recv().await
         {
-            match rx.try_recv()
+            match note
             {
-                Ok(()) => 
+                Some(note) =>
+                {
+                    file_raw.write_all(note.as_bytes()).expect("Ошибка записи");
+
+                    let response: PromptResponse = scriber.prompt(note).await.expect("Писарь дал дуба");
+
+                    file.write_all(response.output().as_bytes()).expect("Ошибка записи");
+                }
+            
+                None =>
                 {
                     let response: PromptResponse = scriber.prompt("Сцена завершена. Сформируй итоговый вывод на основе всей истории действий.").await.expect("Писарь дал дуба");
 
@@ -56,40 +67,7 @@ async fn main()
 
                     break;
                 }
-
-                Err(TryRecvError::Empty) => {},
-
-                Err(TryRecvError::Disconnected) =>
-                {
-                    panic!("Ошибка принятия стопора");
-                }
             }
-
-            let note: String = match SCROLL.try_lock()
-            {
-                Ok(mut scroll) =>
-                {
-                    match scroll.pop_front()
-                    {
-                        Some(note) => note,
-                        
-                        None => continue
-                    }
-                }
-
-                Err(TryLockError::WouldBlock) => { continue; }
-
-                Err(TryLockError::Poisoned(err)) =>
-                {
-                    panic!("Ошибка Mutex - {:?}", err);
-                }
-            };
-
-            file_raw.write_all(note.as_bytes()).expect("Ошибка записи");
-
-            let response: PromptResponse = scriber.prompt(note).await.expect("Писарь дал дуба");
-
-            file.write_all(response.output().as_bytes()).expect("Ошибка записи");
         }
 
         file.flush().expect("Ошибка залива в файл");
@@ -102,7 +80,7 @@ async fn main()
 
     println!("{}", response.output());
 
-    tx.send(()).expect("Ошибка отправки стопора");
+    tx.send(None).expect("Ошибка отправки стопора");
 
     scriber_handle.await.expect("Ошибка присоединения потока");
 

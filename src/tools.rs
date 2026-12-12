@@ -1,13 +1,11 @@
-use crate::{PLAYERS, SCROLL};
+use crate::{PLAYERS, SENDER};
 use super::AgentWithMemory;
 
 use rig::run::{PromptResponse};
 
 pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, &'static str>
 {
-    {
-        SCROLL.lock().expect("Ошибка в Mutex").push_back(format!("DM to P{}:\n{}", player_id, &message));
-    }
+    SENDER.get().expect("Ошибка инициализации канала связи").send(Some(format!("DM to P{}:\n{}", player_id, &message))).expect("Канал связи упал");
 
     let response: PromptResponse =
     {
@@ -17,9 +15,7 @@ pub(super) async fn call_player(player_id: usize, message: String) -> Result<Str
         player.prompt(message).await.expect("Игрок дал дуба")
     };
 
-    {
-        SCROLL.lock().expect("Ошибка в Mutex").push_back(format!("P{} to DM:\n{}", player_id, response.output()));
-    }
+    SENDER.get().expect("Ошибка инициализации канала связи").send(Some(format!("P{} to DM:\n{}", player_id, response.output()))).expect("Канал связи упал");
     
     return Ok(response.output());
 }
