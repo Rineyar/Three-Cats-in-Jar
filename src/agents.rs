@@ -1,4 +1,6 @@
-use rig::{Agent, AgentBuilder, Model, message::Message, providers::openai::wire::OpenAiWire, run::{PromptError, PromptResponse}, wasm_compat::WasmCompatSend};
+use std::env::var;
+
+use rig::{Agent, AgentBuilder, Model, message::Message, providers::openai::{OpenAIConfig, Route, wire::OpenAiWire}, run::{PromptError, PromptResponse}, wasm_compat::WasmCompatSend};
 
 pub(super) struct AgentWithMemory
 {
@@ -21,12 +23,9 @@ impl AgentWithMemory
 
 fn create_model() -> Model<OpenAiWire>
 {
-    use std::env::var;
-
-    use rig::providers::openai::OpenAIConfig;
-
     OpenAIConfig::new(var("API_KEY").expect("Отсутствует API_KEY"))
     .with_base_url(var("URL").expect("Отсутствует URL"))
+    .with_route(Route::Chat)
     .client().completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
