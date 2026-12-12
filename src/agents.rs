@@ -1,4 +1,23 @@
-use rig::{Agent, Model, AgentBuilder, providers::openai::wire::OpenAiWire, tool::DynamicTool};
+use rig::{Agent, AgentBuilder, Model, message::Message, providers::openai::wire::OpenAiWire, run::{PromptError, PromptResponse}, wasm_compat::WasmCompatSend};
+
+pub(super) struct AgentWithMemory
+{
+    agent: Agent,
+    memory: Vec<Message>
+}
+
+impl AgentWithMemory
+{
+    fn new(agent: Agent) -> Self
+    {
+        Self { agent, memory: Vec::with_capacity(16) }
+    }
+
+    pub(super) async fn prompt(&mut self, prompt: impl Into<Message> + WasmCompatSend) -> Result<PromptResponse, PromptError>
+    {
+        self.agent.chat(prompt, &mut self.memory).await
+    }
+}
 
 fn create_model() -> Model<OpenAiWire>
 {
@@ -11,71 +30,71 @@ fn create_model() -> Model<OpenAiWire>
     .client().completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
-fn create_player1(model: Model<OpenAiWire>) -> Agent
+fn create_player1(model: Model<OpenAiWire>) -> AgentWithMemory
 {
-    AgentBuilder::new(model)
+    AgentWithMemory::new(AgentBuilder::new(model)
     .name("Player 1")
     .description("First player in this dungeon")
     .preamble(include_str!("../mds/player1_sp.md"))
     .default_max_turns(1)
     //.temperature()
-    .build()
+    .build())
 }
 
-fn create_player2(model: Model<OpenAiWire>) -> Agent
+fn create_player2(model: Model<OpenAiWire>) -> AgentWithMemory
 {
-    AgentBuilder::new(model)
+    AgentWithMemory::new(AgentBuilder::new(model)
     .name("Player 2")
     .description("Second player in this dungeon")
     .preamble(include_str!("../mds/player2_sp.md"))
     .default_max_turns(1)
     //.temperature()
-    .build()
+    .build())
 }
 
-fn create_player3(model: Model<OpenAiWire>) -> Agent
+fn create_player3(model: Model<OpenAiWire>) -> AgentWithMemory
 {
-    AgentBuilder::new(model)
+    AgentWithMemory::new(AgentBuilder::new(model)
     .name("Player 3")
     .description("Third player in this dungeon")
     .preamble(include_str!("../mds/player3_sp.md"))
     .default_max_turns(1)
     //.temperature()
-    .build()
+    .build())
 }
 
-fn create_scriber(model: Model<OpenAiWire>) -> Agent
+fn create_scriber(model: Model<OpenAiWire>) -> AgentWithMemory
 {
-    AgentBuilder::new(model)
+    AgentWithMemory::new(AgentBuilder::new(model)
     .name("Scriber")
     .description("Unseen eye in this dungeon")
     .preamble(include_str!("../mds/scriber_sp.md"))
     .default_max_turns(1)
-    .build()
+    .build())
 }
 
-fn create_master(model: Model<OpenAiWire>) -> Agent
+fn create_master(model: Model<OpenAiWire>) -> AgentWithMemory
 {
-    AgentBuilder::new(model)
+    use super::wraps::CallPlayer;
+
+    AgentWithMemory::new(AgentBuilder::new(model)
     .name("Game Master")
     .description("Ruler of this dungeon")
     .preamble(include_str!("../mds/master_sp.md"))
     .default_max_turns(256)
-    .tool()
-    .tool()
-    .tool()
-    .build()
+    .tool(CallPlayer)
+    .build())
 }
 
-pub(super) fn collect_agents() -> (Agent, Agent, [Agent; 3])
+pub(super) fn collect_agents() -> (AgentWithMemory, AgentWithMemory, [AgentWithMemory; 3])
 {
     let model: Model<OpenAiWire> = create_model();
 
-    let players: [Agent; 3] = [create_player1(model.clone()), create_player2(model.clone()), create_player3(model.clone())];
+    let players: [AgentWithMemory; 3] = [create_player1(model.clone()), create_player2(model.clone()), create_player3(model.clone())];
 
-    let scriber: Agent = create_scriber(model.clone());
+    let scriber: AgentWithMemory = create_scriber(model.clone());
 
-    let master: Agent = create_master(model);
+    let master: AgentWithMemory = create_master(model);
 
     (master, scriber, players)
 }
