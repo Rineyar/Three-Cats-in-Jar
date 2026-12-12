@@ -1,5 +1,4 @@
-use rig::{Agent, Model, providers::openai::wire::OpenAiWire, tool::DynamicTool};
-
+use rig::{Agent, Model, AgentBuilder, providers::openai::wire::OpenAiWire, tool::DynamicTool};
 
 fn create_model() -> Model<OpenAiWire>
 {
@@ -12,10 +11,41 @@ fn create_model() -> Model<OpenAiWire>
     .client().completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
+fn create_player1(model: Model<OpenAiWire>) -> Agent
+{
+    AgentBuilder::new(model)
+    .name("Player 1")
+    .description("First player in this dungeon")
+    .preamble(include_str!("../mds/player1_sp.md"))
+    .default_max_turns(1)
+    //.temperature()
+    .build()
+}
+
+fn create_player2(model: Model<OpenAiWire>) -> Agent
+{
+    AgentBuilder::new(model)
+    .name("Player 2")
+    .description("Second player in this dungeon")
+    .preamble(include_str!("../mds/player2_sp.md"))
+    .default_max_turns(1)
+    //.temperature()
+    .build()
+}
+
+fn create_player3(model: Model<OpenAiWire>) -> Agent
+{
+    AgentBuilder::new(model)
+    .name("Player 3")
+    .description("Third player in this dungeon")
+    .preamble(include_str!("../mds/player3_sp.md"))
+    .default_max_turns(1)
+    //.temperature()
+    .build()
+}
+
 fn create_master(model: Model<OpenAiWire>, players: Vec<DynamicTool>) -> Agent
 {
-    use rig::AgentBuilder;
-
     AgentBuilder::new(model)
     .name("Game Master")
     .description("Ruler of this dungeon")
