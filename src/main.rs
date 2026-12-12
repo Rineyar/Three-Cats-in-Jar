@@ -3,7 +3,7 @@ use agents::{AgentWithMemory, collect_agents};
 mod tools;
 mod wraps;
 
-use std::{collections::VecDeque, fs::File, io::{BufWriter, Write}, sync::{LazyLock, Mutex, OnceLock, TryLockError, mpsc::{TryRecvError, channel}}, thread, time::{Instant, SystemTime, UNIX_EPOCH}};
+use std::{collections::VecDeque, fs::File, io::{BufWriter, Write}, sync::{LazyLock, Mutex, OnceLock, TryLockError, mpsc::{TryRecvError, channel}}, time::{Instant, SystemTime, UNIX_EPOCH}};
 
 use tokio;
 
@@ -20,6 +20,8 @@ async fn main()
 
     dotenvy::dotenv().ok();
 
+    println!("Модели собраны - {:?}", time_start.elapsed());
+
     let (mut master, mut scriber, players) = collect_agents();
 
     match PLAYERS.set(tokio::sync::Mutex::new(players))
@@ -31,14 +33,35 @@ async fn main()
         }
     }
 
+    println!("Игроки загружены - {:?}", time_start.elapsed());
+
     let (tx, rx) = channel::<()>();
 
-    let scriber_handle: thread::JoinHandle<_> = thread::spawn(async move ||
+    let scriber_handle: tokio::task::JoinHandle<()>= tokio::spawn(async move
     {
         let mut file: BufWriter<File> = BufWriter::new(File::create_new(format!("./out/run_{}.md", SystemTime::now().duration_since(UNIX_EPOCH).expect("Времени нет").as_secs())).expect("Ошибка создания файла"));
 
         loop
         {
+            match rx.try_recv()
+            {
+                Ok(()) => 
+                {
+                    let response: PromptResponse = scriber.prompt("Сцена завершена. Сформируй итоговый вывод на основе всей истории действий.").await.expect("Писарь дал дуба");
+
+                    file.write_all(response.output().as_bytes()).expect("Ошибка записи");
+
+                    break;
+                }
+
+                Err(TryRecvError::Empty) => {},
+
+                Err(TryRecvError::Disconnected) =>
+                {
+                    panic!("Ошибка принятия стопора");
+                }
+            }
+
             let note: String = match SCROLL.try_lock()
             {
                 Ok(mut scroll) =>
@@ -61,29 +84,12 @@ async fn main()
             let response: PromptResponse = scriber.prompt(note).await.expect("Писарь дал дуба");
 
             file.write_all(response.output().as_bytes()).expect("Ошибка записи");
-
-            match rx.try_recv()
-            {
-                Ok(()) => 
-                {
-                    let response: PromptResponse = scriber.prompt("Сцена завершена. Сформируй итоговый вывод на основе всей истории действий.").await.expect("Писарь дал дуба");
-
-                    file.write_all(response.output().as_bytes()).expect("Ошибка записи");
-
-                    break;
-                }
-
-                Err(TryRecvError::Empty) => continue,
-
-                Err(TryRecvError::Disconnected) =>
-                {
-                    panic!("Ошибка принятия стопора");
-                }
-            }
         }
 
         file.flush().expect("Ошибка залива в файл");
     });
+
+    println!("Поток с писарем создан и мастер загружен - {:?}", time_start.elapsed());
 
     let response: PromptResponse = master.prompt(include_str!("../mds/start.md")).await.expect("Мастер дуба дал");
 
@@ -91,7 +97,7 @@ async fn main()
 
     tx.send(()).expect("Ошибка отправки стопора");
 
-    scriber_handle.join().expect("Ошибка присоединения потока").await;
+    scriber_handle.await.expect("Ошибка присоединения потока");
 
     println!("{:?}", time_start.elapsed());
 }
