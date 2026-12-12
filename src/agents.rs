@@ -11,7 +11,7 @@ fn create_model() -> Model<OpenAiWire>
     .client().completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
-fn create_player1(model: Model<OpenAiWire>) -> DynamicTool
+fn create_player1(model: Model<OpenAiWire>) -> Agent
 {
     AgentBuilder::new(model)
     .name("Player 1")
@@ -20,10 +20,9 @@ fn create_player1(model: Model<OpenAiWire>) -> DynamicTool
     .default_max_turns(1)
     //.temperature()
     .build()
-    .into_tool().expect("Имя игрока не задано")
 }
 
-fn create_player2(model: Model<OpenAiWire>) -> DynamicTool
+fn create_player2(model: Model<OpenAiWire>) -> Agent
 {
     AgentBuilder::new(model)
     .name("Player 2")
@@ -32,10 +31,9 @@ fn create_player2(model: Model<OpenAiWire>) -> DynamicTool
     .default_max_turns(1)
     //.temperature()
     .build()
-    .into_tool().expect("Имя игрока не задано")
 }
 
-fn create_player3(model: Model<OpenAiWire>) -> DynamicTool
+fn create_player3(model: Model<OpenAiWire>) -> Agent
 {
     AgentBuilder::new(model)
     .name("Player 3")
@@ -44,7 +42,6 @@ fn create_player3(model: Model<OpenAiWire>) -> DynamicTool
     .default_max_turns(1)
     //.temperature()
     .build()
-    .into_tool().expect("Имя игрока не задано")
 }
 
 fn create_scriber(model: Model<OpenAiWire>) -> Agent
@@ -57,24 +54,28 @@ fn create_scriber(model: Model<OpenAiWire>) -> Agent
     .build()
 }
 
-fn create_master(model: Model<OpenAiWire>, players: Vec<DynamicTool>) -> Agent
+fn create_master(model: Model<OpenAiWire>) -> Agent
 {
     AgentBuilder::new(model)
     .name("Game Master")
     .description("Ruler of this dungeon")
     .preamble(include_str!("../mds/master_sp.md"))
     .default_max_turns(256)
-    .dynamic_tools(players)
+    .tool()
+    .tool()
+    .tool()
     .build()
 }
 
-pub(super) fn collect_agents() -> (Agent, Agent)
+pub(super) fn collect_agents() -> (Agent, Agent, [Agent; 3])
 {
     let model: Model<OpenAiWire> = create_model();
 
-    let master: Agent = create_master(model.clone(), vec![create_player1(model.clone()), create_player2(model.clone()), create_player3(model.clone())]);
+    let players: [Agent; 3] = [create_player1(model.clone()), create_player2(model.clone()), create_player3(model.clone())];
 
-    let scriber: Agent = create_scriber(model);
+    let scriber: Agent = create_scriber(model.clone());
 
-    (master, scriber)
+    let master: Agent = create_master(model);
+
+    (master, scriber, players)
 }
