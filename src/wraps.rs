@@ -1,4 +1,4 @@
-use rig::{rig_tool};
+use rig::{rig_tool, tool::ToolExecutionError};
 
 #[rig_tool(
     name = "Call_Player",
@@ -8,9 +8,9 @@ use rig::{rig_tool};
         message = ""
     )
 )]
-pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, !>
+pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, ToolExecutionError>
 {
     use super::tools;
 
-    Ok(tools::call_player(player_id, message).await)
+    tools::call_player(player_id, message).await.map_err(ToolExecutionError::invalid_args)
 }
