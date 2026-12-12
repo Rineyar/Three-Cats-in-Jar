@@ -71,14 +71,9 @@ async fn main()
                 {
                     match scroll.pop_front()
                     {
-                        Some(note) => 
-                        {
-                            file_raw.write_all(note.as_bytes()).expect("Ошибка записи");
-
-                            note
-                        } 
-
-                        None => { continue; }
+                        Some(note) => note,
+                        
+                        None => continue
                     }
                 }
 
@@ -89,6 +84,8 @@ async fn main()
                     panic!("Ошибка Mutex - {:?}", err);
                 }
             };
+
+            file_raw.write_all(note.as_bytes()).expect("Ошибка записи");
 
             let response: PromptResponse = scriber.prompt(note).await.expect("Писарь дал дуба");
 
