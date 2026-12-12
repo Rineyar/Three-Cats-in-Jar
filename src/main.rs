@@ -73,7 +73,7 @@ async fn main()
         file.flush().expect("Ошибка залива в файл");
     });
 
-    let response: PromptResponse = master.prompt("").await.expect("Мастер дуба дал");
+    let response: PromptResponse = master.prompt(include_str!("../mds/start.md")).await.expect("Мастер дуба дал");
 
     println!("{}", response.output());
 
