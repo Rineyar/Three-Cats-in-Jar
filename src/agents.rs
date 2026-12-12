@@ -68,7 +68,7 @@ fn create_master(model: Model<OpenAiWire>, players: Vec<DynamicTool>) -> Agent
     .build()
 }
 
-fn collect_agents() -> (Agent, Agent)
+pub(super) fn collect_agents() -> (Agent, Agent)
 {
     let model: Model<OpenAiWire> = create_model();
 
