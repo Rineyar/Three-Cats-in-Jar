@@ -1,4 +1,4 @@
-use rig::{rig_tool, tool::ToolExecutionError};
+use rig::{rig_tool};
 
 #[rig_tool(
     name = "Call_Player",
@@ -8,9 +8,9 @@ use rig::{rig_tool, tool::ToolExecutionError};
         message = ""
     )
 )]
-pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, ToolExecutionError>
+pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, !>
 {
     use super::tools;
 
-    tools::call_player(player_id, message).await.map_err(ToolExecutionError::from_error)
+    Ok(tools::call_player(player_id, message).await)
 }
