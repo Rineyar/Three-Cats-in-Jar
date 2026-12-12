@@ -11,7 +11,7 @@ fn create_model() -> Model<OpenAiWire>
     .client().completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
-fn create_player1(model: Model<OpenAiWire>) -> Agent
+fn create_player1(model: Model<OpenAiWire>) -> DynamicTool
 {
     AgentBuilder::new(model)
     .name("Player 1")
@@ -20,9 +20,10 @@ fn create_player1(model: Model<OpenAiWire>) -> Agent
     .default_max_turns(1)
     //.temperature()
     .build()
+    .into_tool().expect("Имя игрока не задано")
 }
 
-fn create_player2(model: Model<OpenAiWire>) -> Agent
+fn create_player2(model: Model<OpenAiWire>) -> DynamicTool
 {
     AgentBuilder::new(model)
     .name("Player 2")
@@ -31,9 +32,10 @@ fn create_player2(model: Model<OpenAiWire>) -> Agent
     .default_max_turns(1)
     //.temperature()
     .build()
+    .into_tool().expect("Имя игрока не задано")
 }
 
-fn create_player3(model: Model<OpenAiWire>) -> Agent
+fn create_player3(model: Model<OpenAiWire>) -> DynamicTool
 {
     AgentBuilder::new(model)
     .name("Player 3")
@@ -41,6 +43,17 @@ fn create_player3(model: Model<OpenAiWire>) -> Agent
     .preamble(include_str!("../mds/player3_sp.md"))
     .default_max_turns(1)
     //.temperature()
+    .build()
+    .into_tool().expect("Имя игрока не задано")
+}
+
+fn create_scriber(model: Model<OpenAiWire>) -> Agent
+{
+    AgentBuilder::new(model)
+    .name("Scriber")
+    .description("Unseen eye in this dungeon")
+    .preamble(include_str!("../mds/scriber_sp.md"))
+    .default_max_turns(1)
     .build()
 }
 
@@ -53,4 +66,15 @@ fn create_master(model: Model<OpenAiWire>, players: Vec<DynamicTool>) -> Agent
     .default_max_turns(256)
     .dynamic_tools(players)
     .build()
+}
+
+fn collect_agents() -> (Agent, Agent)
+{
+    let model: Model<OpenAiWire> = create_model();
+
+    let master: Agent = create_master(model.clone(), vec![create_player1(model.clone()), create_player2(model.clone()), create_player3(model.clone())]);
+
+    let scriber: Agent = create_scriber(model);
+
+    (master, scriber)
 }
