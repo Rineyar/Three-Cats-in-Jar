@@ -1,6 +1,8 @@
 use std::env::var;
 
-use rig::{Agent, AgentBuilder, Model, message::Message, providers::openai::{OpenAIConfig, Route, wire::OpenAiWire}, run::{PromptError, PromptResponse}, wasm_compat::WasmCompatSend};
+use tokio::time::{Duration, timeout};
+
+use rig::{Agent, AgentBuilder, Model, message::Message, model::ModelList, providers::openai::{OpenAIConfig, Route, wire::OpenAiWire}, run::{PromptError, PromptResponse}, wasm_compat::WasmCompatSend};
 
 pub(super) struct AgentWithMemory
 {
@@ -21,12 +23,21 @@ impl AgentWithMemory
     }
 }
 
-fn create_model() -> Model<OpenAiWire>
+async fn create_model() -> Model<OpenAiWire>
 {
-    OpenAIConfig::new(var("API_KEY").expect("Отсутствует API_KEY"))
+    let client = OpenAIConfig::new(var("API_KEY").expect("Отсутствует API_KEY"))
     .with_base_url(var("URL").expect("Отсутствует URL"))
     .with_route(Route::Chat)
-    .client().completion(var("MODEL").expect("Отсутствует MODEL"))
+    .client();
+
+    let models: ModelList = timeout(Duration::from_secs(5), client.list_models()).await.expect("Время вышло").expect("Связи нет");
+
+    for model in models
+    {
+        println!("{}", model.display_name());
+    }
+
+    client.completion(var("MODEL").expect("Отсутствует MODEL"))
 }
 
 static BOOK: &str = include_str!("../mds/book.md");
@@ -92,9 +103,9 @@ fn create_master(model: Model<OpenAiWire>) -> AgentWithMemory
     .build())
 }
 
-pub(super) fn collect_agents() -> (AgentWithMemory, AgentWithMemory, [AgentWithMemory; 3])
+pub(super) async fn collect_agents() -> (AgentWithMemory, AgentWithMemory, [AgentWithMemory; 3])
 {
-    let model: Model<OpenAiWire> = create_model();
+    let model: Model<OpenAiWire> = create_model().await;
 
     let players: [AgentWithMemory; 3] = [create_player1(model.clone()), create_player2(model.clone()), create_player3(model.clone())];
 
