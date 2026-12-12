@@ -10,6 +10,7 @@ use tokio;
 use rig::run::PromptResponse;
 
 pub(crate) static PLAYERS: OnceLock<tokio::sync::Mutex<[AgentWithMemory; 3]>> = OnceLock::new();
+
 pub(crate) static SCROLL: LazyLock<Mutex<VecDeque<String>>> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(256)));
 
 #[tokio::main]
@@ -61,8 +62,17 @@ async fn main()
 
             match rx.try_recv()
             {
-                Ok(()) => break,
+                Ok(()) => 
+                {
+                    let response: PromptResponse = scriber.prompt("Сцена завершена. Сформируй итоговый вывод на основе всей истории действий.").await.expect("Писарь дал дуба");
+
+                    file.write_all(response.output().as_bytes()).expect("Ошибка записи");
+
+                    break;
+                }
+
                 Err(TryRecvError::Empty) => continue,
+
                 Err(TryRecvError::Disconnected) =>
                 {
                     panic!("Ошибка принятия стопора");
