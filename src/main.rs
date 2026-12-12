@@ -18,6 +18,8 @@ async fn main()
 {
     let time_start: Instant = Instant::now();
 
+    dotenvy::dotenv().ok();
+
     let (mut master, mut scriber, players) = collect_agents();
 
     match PLAYERS.set(tokio::sync::Mutex::new(players))
