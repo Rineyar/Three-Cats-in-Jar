@@ -13,6 +13,8 @@ pub(crate) static PLAYERS: OnceLock<tokio::sync::Mutex<[AgentWithMemory; 3]>> = 
 
 pub(crate) static SCROLL: LazyLock<Mutex<VecDeque<String>>> = LazyLock::new(|| Mutex::new(VecDeque::with_capacity(256)));
 
+pub(crate) static TIME_SYS: LazyLock<u64> = LazyLock::new(|| SystemTime::now().duration_since(UNIX_EPOCH).expect("Времени нет").as_secs());
+
 #[tokio::main]
 async fn main()
 {
@@ -22,7 +24,7 @@ async fn main()
 
     println!("Модели собраны - {:?}", time_start.elapsed());
 
-    let (mut master, mut scriber, players) = collect_agents();
+    let (mut master, mut scriber, players) = collect_agents().await;
 
     match PLAYERS.set(tokio::sync::Mutex::new(players))
     {
@@ -39,7 +41,8 @@ async fn main()
 
     let scriber_handle: tokio::task::JoinHandle<()>= tokio::spawn(async move
     {
-        let mut file: BufWriter<File> = BufWriter::new(File::create_new(format!("./out/run_{}.md", SystemTime::now().duration_since(UNIX_EPOCH).expect("Времени нет").as_secs())).expect("Ошибка создания файла"));
+        let mut file: BufWriter<File> = BufWriter::new(File::create_new(format!("./out/run_{}.md", *TIME_SYS)).expect("Ошибка создания файла"));
+        let mut file_raw: BufWriter<File> = BufWriter::new(File::create_new(format!("./out/run-raw_{}.md", *TIME_SYS)).expect("Ошибка создания файла"));
 
         loop
         {
@@ -68,8 +71,14 @@ async fn main()
                 {
                     match scroll.pop_front()
                     {
-                        Some(note) => note, 
-                        None => continue
+                        Some(note) => 
+                        {
+                            file_raw.write_all(note.as_bytes()).expect("Ошибка записи");
+
+                            note
+                        } 
+
+                        None => { continue; }
                     }
                 }
 
@@ -87,6 +96,7 @@ async fn main()
         }
 
         file.flush().expect("Ошибка залива в файл");
+        file_raw.flush().expect("Ошибка залива в файл");
     });
 
     println!("Поток с писарем создан и мастер загружен - {:?}", time_start.elapsed());
