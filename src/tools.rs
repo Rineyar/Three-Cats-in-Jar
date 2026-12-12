@@ -1,16 +1,14 @@
 use crate::{PLAYERS, SCROLL};
 use super::AgentWithMemory;
 
-use std::error::Error;
+use rig::run::{PromptError, PromptResponse};
 
-use rig::run::PromptResponse;
-
-pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, Box<dyn Error>>
+pub(super) async fn call_player(player_id: usize, message: String) -> Result<String, PromptError>
 {
     let response: PromptResponse =
     {
         let player: &mut AgentWithMemory = &mut PLAYERS.get().expect("Произошёл вызов игрока, когда того не существует")
-        .lock().expect("Ошибка в Mutex")[player_id];
+        .lock().await[player_id];
     
         player.prompt(message).await?
     };
