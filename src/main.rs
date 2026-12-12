@@ -3,7 +3,7 @@ use agents::{AgentWithMemory, collect_agents};
 mod tools;
 mod wraps;
 
-use std::{collections::VecDeque, sync::{LazyLock, Mutex, OnceLock, TryLockError}, thread::{self, JoinHandle}};
+use std::{collections::VecDeque, sync::{LazyLock, Mutex, OnceLock, TryLockError, mpsc::{TryRecvError, channel}}, thread};
 
 use tokio;
 
@@ -26,7 +26,9 @@ async fn main()
         }
     }
 
-    let scriber_handle = thread::spawn(async move ||
+    let (tx, rx) = channel::<()>();
+
+    let scriber_handle: thread::JoinHandle<_> = thread::spawn(async move ||
     {
         loop
         {
@@ -51,11 +53,21 @@ async fn main()
 
             let response: PromptResponse = scriber.prompt(note).await.expect("Писарь дал дуба");
 
-
+            match rx.try_recv()
+            {
+                Ok(()) => break,
+                Err(TryRecvError::Empty) => continue,
+                Err(TryRecvError::Disconnected) =>
+                {
+                    panic!("Ошибка принятия стопора");
+                }
+            }
         }
     });
 
     let response: PromptResponse = master.prompt("").await.expect("Мастер дуба дал");
 
-    
+    tx.send(()).expect("Ошибка отправки стопора");
+
+    scriber_handle.join().expect("Ошибка присоединения потока").await;
 }
