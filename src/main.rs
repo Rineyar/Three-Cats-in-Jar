@@ -54,9 +54,16 @@ async fn main()
                 {
                     file_raw.write_all(note.as_bytes()).expect("Ошибка записи");
 
+                    file_raw.write_all("\n\n=====\n".as_bytes()).expect("Ошибка записи");
+
+                    file_raw.flush().expect("Ошибка залива в файл");
+
                     let response: PromptResponse = scriber.prompt(note).await.expect("Писарь дал дуба");
 
                     file.write_all(response.output().as_bytes()).expect("Ошибка записи");
+
+                    file.flush().expect("Ошибка залива в файл");
+                    
                 }
             
                 None =>
@@ -78,7 +85,7 @@ async fn main()
 
     let response: PromptResponse = master.prompt(include_str!("../mds/start.md")).await.expect("Мастер дуба дал");
 
-    println!("{}", response.output());
+    println!("Вывод:{}", response.output());
 
     tx.send(None).expect("Ошибка отправки стопора");
 
