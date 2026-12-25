@@ -91,5 +91,5 @@ async fn main()
 
     scriber_handle.await.expect("Ошибка присоединения потока");
 
-    println!("{:?}", time_start.elapsed());
+    println!("{} - {:?}", response.usage().total_tokens.unwrap_or_default(), time_start.elapsed());
 }
